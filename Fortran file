@@ -1,0 +1,1287 @@
+C********************************************************************* 
+C                                                                       
+C   CENTER FOR COMPUTATIONAL HYDROSCIENCE AND ENGINEERING               
+C                                                                       
+C               THE UNIVERSITY OF MISSISSIPPI. 
+C                                                          
+C                        BY YUANYA LI 
+C                                                 
+C                        08/15/2005 
+C                                                          
+C*********************************************************************
+C
+C    
+C*    ALL RIGHTS BELONG TO YUANYA LI
+C
+C    
+      PROGRAM WAVE2D                                                    
+      PARAMETER (I0=1500,J0=200,MNT=2000,ML=20)
+      COMMON/BK1/WX(I0,J0), WY(I0,J0),S(I0,J0),S1(I0,J0),S0(I0,J0)
+	COMMON/DK3/U(I0,J0),U1(I0,J0),V(I0,J0),V1(I0,J0),VIS(I0,J0)
+	COMMON/DK4/Z(I0,J0),Z1(I0,J0),H(I0,J0),H1(I0,J0),Q2(I0,J0)
+	COMMON/DK5/Z0(I0,J0),ZZ(I0,J0),ZZ0(I0,J0),HJ1(I0,J0),HJ2(I0,J0)
+      COMMON/HH/HI1(I0,J0),HI2(I0,J0),HI(I0,J0),HJ(I0,J0)
+      COMMON/DKESI/HD1(I0,J0),HKESI1(I0,J0),HD2(I0,J0),HKESI2(I0,J0)
+	COMMON/BD/TL(MNT),TQ(MNT),W0(MNT),Q0(MNT),JB(I0,2)
+      COMMON/GENERAL/DX,DY,DT,TN,T,IP,JP,G,B,KN,A0,AL,NNS,NNU,AN,QIN,DH
+	COMMON/TRACE/TRACEX(ML,MNT),TRACEY(ML,MNT),KSTEP,NTRACE,NIJ
+	COMMON/INIT/WATERL,QTIDAL,QEBB,DXZ,ALARGE,HC,GG
+	DATA G,B/9.8,0.0476/
+	DATA DH/1.4/
+      CHARACTER*20 PIER
+CCCCCC------------------------------------------------
+CCCCCC----------------------------- PARAMETERS INPUT !!!
+      WRITE(*,*)'ENTER PARAMETER FILENAME FOR UNIT 34'
+C      OPEN(UNIT=14,FILE='F34.TXT')
+CCC "DS" IS SPACE STEP; "DT" IS TIME STEP;"TN" IS INITIAL HOUR,"T' IS INITIAL MINUS
+C	READ(14,*)DX,DY, DT, AL
+C	WRITE(*,*)DX,DY,DT
+c      IP=360*2+10+10+1
+c	 JP=0.4/0.005+1+1+1
+c      DT=1.0
+CCC    确定各参数
+       CALL CONSTANT
+C      DT=0.05
+       CALL DIXIN
+CCC "IS" IS TOTAL NUMBER IN X DIRECTION;"JP" IS TOTAL NUMBER IN Y DIRECTION;
+C	READ(14,*)IP,JP
+c	WRITE(*,*)'IP= ',IP,'  JP= ',JP
+c	 AMINDS=0.8*3.1416/180.0
+c	WRITE(*,*)'AMINDS = ',AMINDS
+C	READ(14,*)KN
+C	CLOSE(14)
+	WRITE(*,*) 'DT= ',DT,'KN= ',KN
+CCCCCCC---------------------------- TOPOGRAPH INPUT !!!
+CCCCCCC-----------------------------------------------
+CCCCCCC---------------- INITIALIZED WATER VELOCITY, DISCHARGE !!!
+CCCCCCC-----------------------------------------------
+      WRITE(*,*)'INITILIZ THE VARIABLES !!!'
+CCCCCCC------------------------------------------
+CCCCCCC-----------------------------------------------
+CCC--------
+C	 DO I=1,JP
+C	 DO J=1,JP
+C      Z(I,J)=WATERL-DXZ*FLOAT(I-1)/FLOAT(IP-1)
+C       Z(I,J)=ZZ(I,J)+WATERL
+C	 ENDDO
+C	 ENDDO
+CCC-----ALL 放大因子！！！！！
+ 	 G=G
+C	  READ(33,*)  WATERL
+C  10   CONTINUE
+C      CLOSE(33)
+CCCCCCC--------------- INITIALIZED WATER LEVEL !!!
+CCCCCCC---------------------------------
+C	 OPEN(UNIT=16,FILE='ZZ.TXT')
+C       DO I=1,IP
+C	 DO J=1,JP
+C	  READ(16,*) WX(I,J),WY(I,J),ZZ(I,J)
+C	 ENDDO
+C       ENDDO
+C	 CLOSE(16)
+CCCCCCC--------------------------HI
+       DO I=2,IP
+	 DO J=1,JP
+	  DXX=WX(I,J)-WX(I-1,J)
+        DYY=WY(I,J)-WY(I-1,J)
+        HI1(I,J)=SQRT(DXX*DXX+DYY*DYY)*ALARGE	   
+	 ENDDO
+       ENDDO
+
+	 DO J=1,JP
+        HI1(1,J)=HI1(2,J)
+	 ENDDO
+
+       DO I=1,IP-1
+	 DO J=1,JP
+	  DXX=WX(I+1,J)-WX(I,J)
+        DYY=WY(I+1,J)-WY(I,J)
+        HI2(I,J)=SQRT(DXX*DXX+DYY*DYY)*ALARGE	   
+	 ENDDO
+       ENDDO
+
+	 DO J=1,JP
+        HI2(IP,J)=HI2(IP-1,J)
+	 ENDDO
+
+       DO I=1,IP
+	 DO J=1,JP
+        HI(I,J)=(HI1(I,J)+HI2(I,J))*0.5
+	 ENDDO
+       ENDDO
+CCC----------------------HJ
+       DO I=1,IP
+	 DO J=2,JP
+	  DXX=WX(I,J)-WX(I,J-1)
+        DYY=WY(I,J)-WY(I,J-1)
+        HJ1(I,J)=SQRT(DXX*DXX+DYY*DYY)*ALARGE	   
+	 ENDDO
+       ENDDO
+
+	 DO I=1,IP
+        HJ1(I,1)=HJ1(I,2)
+	 ENDDO
+
+       DO I=1,IP
+	 DO J=1,JP-1
+	  DXX=WX(I,J+1)-WX(I,J)
+        DYY=WY(I,J+1)-WY(I,J)
+        HJ2(I,J)=SQRT(DXX*DXX+DYY*DYY)*ALARGE	   
+	 ENDDO
+       ENDDO
+
+	 DO I=1,IP
+        HJ2(I,JP)=HJ2(I,JP-1)
+	 ENDDO
+
+       DO I=1,IP
+	 DO J=1,JP
+        HJ(I,J)=(HJ1(I,J)+HJ2(I,J))*0.5
+	 ENDDO
+       ENDDO
+CCC-------------------------------------
+CCC**********************************************
+       CALL WAVE
+CCC***********************************************
+CCC***********************************************
+CCC***********************************************
+	WRITE(*,*) ' COMPLETE WAVE SUBROUTINE!! '
+      STOP   
+      END
+C
+C
+CCCCCCCCC-----------------------------
+      SUBROUTINE WAVE
+      PARAMETER (I0=1500,J0=200,MNT=2000,ML=20)
+      COMMON/BK1/WX(I0,J0), WY(I0,J0),S(I0,J0),S1(I0,J0),S0(I0,J0)
+	COMMON/DK3/U(I0,J0),U1(I0,J0),V(I0,J0),V1(I0,J0),VIS(I0,J0)
+	COMMON/DK4/Z(I0,J0),Z1(I0,J0),H(I0,J0),H1(I0,J0),Q2(I0,J0)
+	COMMON/DK5/Z0(I0,J0),ZZ(I0,J0),ZZ0(I0,J0),HJ1(I0,J0),HJ2(I0,J0)
+      COMMON/HH/HI1(I0,J0),HI2(I0,J0),HI(I0,J0),HJ(I0,J0)
+      COMMON/DKESI/HD1(I0,J0),HKESI1(I0,J0),HD2(I0,J0),HKESI2(I0,J0)
+	COMMON/BD/TL(MNT),TQ(MNT),W0(MNT),Q0(MNT),JB(I0,2)
+      COMMON/GENERAL/DX,DY,DT,TN,T,IP,JP,G,B,KN,A0,AL,NNS,NNU,AN,QIN,DH
+	COMMON/TRACE/TRACEX(ML,MNT),TRACEY(ML,MNT),KSTEP,NTRACE,NIJ
+	COMMON/INIT/WATERL,QTIDAL,QEBB,DXZ,ALARGE,HC,GG
+	DATA G,B/9.8,0.0476/
+	DATA DH/1.4/
+      CHARACTER*20 PIER
+CCCCCC------------------------------------------------
+CCCCCCC--------------- INITIALIZED WATER LEVEL !!!
+       DO I=1,IP
+       DO J=1,JP
+	  Z(I,J)=ZZ(I,J)+WATERL
+	 U(I,J)=0
+	 V(I,J)=0
+       ENDDO
+	 ENDDO
+
+       DO I=1,IP
+       DO J=2,JP-1
+	 U(I,J)=0.325
+C       U(I,J)=0.0
+       ENDDO
+	 ENDDO
+CCC-----------------------
+      DO I=1,IP
+	DO J=1,JP
+	 Z0(I,J)=Z(I,J)
+	 Z1(I,J)=Z(I,J)
+	 U1(I,J)=U(I,J)
+       V1(I,J)=V(I,J)
+CCC--------
+       ENDDO
+	 ENDDO
+CCC-------------------
+	 DO I=1,IP
+	 U(I,JP)=0
+       U1(I,JP)=0
+	 U1(I,1)=0
+       V1(I,1)=0
+	 ENDDO
+C	GOTO 777
+C-----------------------WRITE DOWN INITIAL CONDITION !!!
+      DII=0
+C      CALL OUTPUT
+CCCC-----------------------TIME LOOP !!!
+       QTIDAL=0.0
+	 QEBB=0.0
+      DO 1000 K=1, KN
+CCC----INTRODUCE BOUNDARY CONDITION !!!
+C	  WRITE(*,*) 'K= ',K, '  ******************  '
+C       IF(K.GT.10000) AN=0.01
+       NM=MOD(K,100)
+       IF(NM.EQ.0) THEN
+	   WRITE(*,*) 'K= ',K, '  ******************  '
+C	  CALL SMOTH
+	 ENDIF
+CCCC------------------计算曲线坐标系中的D, kesi项！！！
+	CALL CALDKESI
+C       WRITE(*,*) 'AFTER  caldkest'
+CCCC------------------计算曲线坐标系中的LARGE EDDY VISCOUSITY项！！！
+	CALL LARGEEDDYVIS
+C       WRITE(*,*) 'AFTER LARGEEDDYVIS '
+C	 CALL BOUNDARY(T+K*DT*2)
+C      CALL OUTPUT
+C	WRITE(*,*)' AFTER BOUNDARY !!!'
+CCC------
+	DO 900 KK=1,2
+C	 WRITE(*,*) 'KK= ',KK
+	 CALL BOUNDARY(T+K*DT*2)
+C	CALL OUTPUT
+C	 WRITE(*,*) 'AFTER  BOUNDARY(T+K*DT*2)'
+	IF(KK.EQ.1) THEN
+	 DO 800 I=2,IP-1
+	  DO 700 J=2,JP-1
+	  HH=(Z(I,J)-ZZ(I,J))
+	 IF(HH.LE.HC) GOTO 700
+	  HH1=(Z(I-1,J)-ZZ(I-1,J)+HH)/2.0
+	  HH2=(Z(I+1,J)-ZZ(I+1,J)+HH)/2.0
+	  HH3=(Z(I,J-1)-ZZ(I,J-1)+HH)/2.0
+	  HH4=(Z(I,J+1)-ZZ(I,J+1)+HH)/2.0
+C		 IF(HH1.LE.HC) HH1=HC
+C		 IF(HH2.LE.HC) HH2=HC
+C		 IF(HH3.LE.HC) HH3=HC
+C		 IF(HH4.LE.HC) HH4=HC
+C	WRITE(*,*)HH, HH1, HH2, HH3, HH4, 'I= ',I,'J= ',J
+	  Z1(I,J)=Z(I,J)-DT/(HI(I,J)*HJ(I,J))*
+     1      (HJ(I,J)*U(I,J)-HJ(I-1,J)*U(I-1,J)
+     1      +HI(I,J)*V(I,J)-HI(I,J-1)*V(I,J-1))
+
+        U1(I,J)=U(I,J)-DT/HI(I,J)*(U(I,J)-U(I-1,J))*U(I,J)
+     1         -DT/HJ(I,J)*(U(I,J)-U(I,J-1))*V(I,J)
+	1         -DT*V(I,J)/(HI(I,J)*HJ(I,J))*(U(I,J)*(HI(I,J)-HI(I,J-1))
+     1         -V(I,J)*(HJ(I,J)-HJ(I-1,J)))
+	2         -DT*GG/HI(I,J)*(Z(I,J)-Z(I-1,J))
+	2         -DT*GG*AN*AN*U(I,J)*SQRT(U(I,J)**2+V(I,J)**2)/HH**1.333
+     3         +0.5*DT*VIS(I,J)*((HD2(I,J)-HD2(I-1,J))/HI(I,J)-
+     3            (HKESI2(I,J)-HKESI2(I,J-1))/HJ(I,J))	
+CC-----------
+
+        V1(I,J)=V(I,J)-DT/HI(I,J)*(V(I,J)-V(I-1,J))*U(I,J)
+     1         -DT/HJ(I,J)*(V(I,J)-V(I,J-1))*V(I,J)
+	1         -DT*U(I,J)/(HI(I,J)*HJ(I,J))*(V(I,J)*(HJ(I,J)-HJ(I-1,J))
+     1         -U(I,J)*(HI(I,J)-HI(I,J-1)))
+	2         -DT*GG/HJ(I,J)*(Z(I,J)-Z(I,J-1))
+	2         -DT*GG*AN*AN*V(I,J)*SQRT(U(I,J)**2+V(I,J)**2)/HH**1.333
+     3         +0.5*DT*VIS(I,J)*((HD2(I,J)-HD2(I,J-1))/HJ(I,J)+
+     3            (HKESI2(I,J)-HKESI2(I-1,J))/HI(I,J))
+
+ 700    CONTINUE
+ 800    CONTINUE
+C       WRITE(*,*)' 边界第一步！！！'
+       JT=1
+	 DO I=2,IP-1
+	 HHT=Z(I,JT)-ZZ(I,JT)
+	 HH1=Z(I-1,JT)-ZZ(I-1,JT)
+       HH4=Z(I,JT+1)-ZZ(I,JT+1)
+	 HIT=SQRT((WX(I,JT)-WX(I-1,JT))**2+(WY(I,JT)-WY(I-1,JT))**2)
+	 HJT=SQRT((WX(I,JT+1)-WX(I,JT))**2+(WY(I,JT+1)-WY(I,JT))**2)
+       Z1(I,JT)=Z(I,JT)+0.5*DT*(HHT*U(I,JT)-HH1*U(I-1,JT))/HJT
+     1     -DT*HH4*V(I,JT+1)/HIT*0.5
+C	 Z1(I,JT)=Z(I,JT+1)
+	 ENDDO
+
+       JT=JP
+	 DO I=2,IP-1
+	 HHT=Z(I,JT)-ZZ(I,JT)
+	 HH1=Z(I-1,JT)-ZZ(I-1,JT)
+       HH3=Z(I,JT-1)-ZZ(I,JT-1)
+	 HIT=SQRT((WX(I,JT)-WX(I-1,JT))**2+(WY(I,JT)-WY(I-1,JT))**2)
+	 HJT=SQRT((WX(I,JT)-WX(I,JT-1))**2+(WY(I,JT)-WY(I,JT-1))**2)
+       Z1(I,JT)=Z(I,JT)+0.5*DT*(HHT*U(I,JT)-HH1*U(I-1,JT))/HJT
+     1     -DT*HH3*V(I,JT-1)/HIT*0.5
+C       Z1(I,JT)=Z(I,JT-1)
+	 ENDDO
+C       WRITE(*,*) ' AFTER 第一步！！！'
+CCC******************************************************ISLAND AND BOUNDARY
+CCC******************************************************
+C      DO 888 I=2,IP-1
+C	DO 888 J=2,JP-1
+C       HH=(Z(I,J)-ZZ(I,J))
+C	 IF(HH.GT.HC) GOTO 888
+C	  U1(I,J)=0.0
+C	  V1(I,J)=0.0
+C	  HH1=Z(I-1,J)-ZZ(I-1,J)
+C	  HH2=Z(I+1,J)-ZZ(I+1,J)
+C	  HH3=Z(I,J-1)-ZZ(I,J-1)
+C	  HH4=Z(I,J+1)-ZZ(I,J+1)
+CCC----------
+C	  IF(HH1.GT.HC) THEN
+C	  Z1(I,J)=Z1(I-1,J)
+C	  ENDIF	 
+CCC----------
+C	  IF(HH2.GT.HC) THEN
+C	  Z1(I,J)=Z1(I+1,J)
+C	  ENDIF	
+CCC----------
+C	  IF(HH3.GT.HC) THEN
+C	  Z1(I,J)=Z1(I,J-1)
+C	  ENDIF	
+CCC----------
+C	  IF(HH4.GT.HC) THEN
+C	  Z1(I,J)=Z1(I,J+1)
+C	  ENDIF	    
+C 888  CONTINUE
+CCCC******************************************************
+CCC*******************************************************
+C-------------********************* SECOND STEP !!!
+C       CALL OUTPUT
+       ELSE
+C	WRITE(*,*) 'BEFORE 400 !!!'
+	  DO 400 I=2,IP-1
+	  DO 300 J=2,JP-1
+	  HH=Z(I,J)-ZZ(I,J)
+	   IF(HH.LE.HC) GOTO 300
+	  HH1=(Z(I-1,J)-ZZ(I-1,J)+HH)/2.0
+	  HH2=(Z(I+1,J)-ZZ(I+1,J)+HH)/2.0
+	  HH3=(Z(I,J-1)-ZZ(I,J-1)+HH)/2.0
+	  HH4=(Z(I,J+1)-ZZ(I,J+1)+HH)/2.0
+C	     IF(HH1.LE.HC) HH1=HC
+C		 IF(HH2.LE.HC) HH2=HC
+C		 IF(HH3.LE.HC) HH3=HC
+C		 IF(HH4.LE.HC) HH4=HC
+	  Z1(I,J)=Z(I,J)-DT/(HI(I,J)*HJ(I,J))*
+     1      (HJ(I+1,J)*U(I+1,J)-HJ(I,J)*U(I,J)
+     1      +HI(I,J+1)*V(I,J+1)-HI(I,J)*V(I,J))
+
+        U1(I,J)=U(I,J)-DT/HI(I,J)*(U(I+1,J)-U(I,J))*U(I,J)
+     1         -DT/HJ(I,J)*(U(I,J+1)-U(I,J))*V(I,J)
+	1         -DT*V(I,J)/(HI(I,J)*HJ(I,J))*(U(I,J)*(HI(I,J+1)-HI(I,J))
+     1         -V(I,J)*(HJ(I+1,J)-HJ(I,J)))
+	2         -DT*GG/HI(I,J)*(Z(I+1,J)-Z(I,J))
+	2         -DT*GG*AN*AN/HH**1.333*U(I,J)*SQRT(U(I,J)**2+V(I,J)**2)
+     3         +0.5*DT*VIS(I,J)*((HD1(I+1,J)-HD1(I,J))/HI(I,J)-
+     3            (HKESI1(I,J+1)-HKESI1(I,J))/HJ(I,J))	
+CC-----------
+
+        V1(I,J)=V(I,J)-DT/HI(I,J)*(V(I+1,J)-V(I,J))*U(I,J)
+     1         -DT/HJ(I,J)*(V(I,J+1)-V(I,J))*V(I,J)
+	1         -DT*U(I,J)/(HI(I,J)*HJ(I,J))*(V(I,J)*(HJ(I+1,J)-HJ(I,J))
+     1         -U(I,J)*(HI(I,J+1)-HI(I,J)))
+	2         -DT*GG/HJ(I,J)*(Z(I,J+1)-Z(I,J))
+	2         -DT*GG*AN*AN/HH**1.333*V(I,J)*SQRT(U(I,J)**2+V(I,J)**2)
+     3         +0.5*DT*VIS(I,J)*((HD1(I,J+1)-HD1(I,J))/HJ(I,J)+
+     3            (HKESI1(I+1,J)-HKESI1(I,J))/HI(I,J))
+ 300    CONTINUE
+ 400    CONTINUE
+CCC-------------------
+C       CALL BOUN
+CCC-------------------
+C       WRITE(*,*) '边界第二步！！！'
+       JT=1
+	 DO I=2,IP-1
+	 HHT=Z(I,JT)-ZZ(I,JT)
+	 HH2=Z(I+1,JT)-ZZ(I+1,JT)
+       HH4=Z(I,JT+1)-ZZ(I,JT+1)
+	 HIT=SQRT((WX(I+1,JT)-WX(I,JT))**2+(WY(I+1,JT)-WY(I,JT))**2)
+	 HJT=SQRT((WX(I,JT+1)-WX(I,JT))**2+(WY(I,JT+1)-WY(I,JT))**2)
+       Z1(I,JT)=Z(I,JT)+0.5*DT*(HH2*U(I+1,JT)-HHT*U(I,JT))/HJT
+     1     +DT*HH*V(I,JT+1)/HIT*0.5
+C       Z1(I,JT)=Z(I,JT+1)
+	 ENDDO
+       
+C	 WRITE(*,*) '边界第二步！！！'
+       JT=JP
+	 DO I=2,IP-1
+	 HHT=Z(I,JT)-ZZ(I,JT)
+	 HH2=Z(I+1,JT)-ZZ(I+1,JT)
+       HH3=Z(I,JT-1)-ZZ(I,JT-1)
+	 HIT=SQRT((WX(I+1,JT)-WX(I,JT))**2+(WY(I+1,JT)-WY(I,JT))**2)
+	 HJT=SQRT((WX(I,JT)-WX(I,JT-1))**2+(WY(I,JT)-WY(I,JT-1))**2)
+       Z1(I,JT)=Z(I,JT)+0.5*DT*(HH2*U(I+1,JT)-HHT*U(I,JT))/HJT
+     1     +DT*HH*V(I,JT-1)/HIT*0.5
+C	  Z1(I,JT)=Z(I,JT-1)
+	 ENDDO
+C       WRITE(*,*) 'AFTER 第二步！！！'
+CCC******************************************************ISLAND AND BOUNDARY
+CCC******************************************************
+C      DO 333 I=2,IP-1
+C	DO 333 J=2,JP-1
+C       HH=(Z(I,J)-ZZ(I,J))
+C	 IF(HH.GT.HC) GOTO 333
+C	  U1(I,J)=0.0
+C	  V1(I,J)=0.0
+C	  HH1=Z(I-1,J)-ZZ(I-1,J)
+C	  HH2=Z(I+1,J)-ZZ(I+1,J)
+C	  HH3=Z(I,J-1)-ZZ(I,J-1)
+C	  HH4=Z(I,J+1)-ZZ(I,J+1)
+CCC----------
+C	  IF(HH1.GT.HC) THEN
+C	  Z1(I,J)=Z1(I-1,J)
+C	  ENDIF	 
+CCC----------
+C	  IF(HH2.GT.HC) THEN
+C	  Z1(I,J)=Z1(I+1,J)
+C	  ENDIF	
+CCC----------
+C	  IF(HH3.GT.HC) THEN
+C	  Z1(I,J)=Z1(I,J-1)
+C	  ENDIF	
+CCC----------
+C	  IF(HH4.GT.HC) THEN
+C	  Z1(I,J)=Z1(I,J+1)
+C	  ENDIF	    
+C 333  CONTINUE
+CCCC******************************************************
+CCC*******************************************************
+	 ENDIF
+CCC------进口和出口处理 ！！！！
+       DO J=1,JP
+C       Z1(1,J)=Z(1,J)
+C	 U1(1,J)=U(2,J)
+C       V1(1,J)=V(2,J)
+       Z1(IP,J)=Z(IP,J)
+	 U1(IP,J)=U(IP-1,J)
+       V1(IP,J)=V(IP-1,J)
+       ENDDO
+CCCC-----------------
+      DO I=2,IP-1
+	DO J=1,JP
+	HH=Z(I,J)-ZZ(I,J)
+C	IF(HH.GT.(HC)) THEN
+	 Z0(I,J)=Z1(I,J)
+	 Z(I,J)=Z1(I,J)
+	 U(I,J)=U1(I,J)
+	 V(I,J)=V1(I,J)
+C	 ELSE
+C	 Z0(I,J)=Z1(I,J)
+C	 Z(I,J)=Z1(I,J)
+C	 U(I,J)=0
+C	 V(I,J)=0
+C	ENDIF
+       ENDDO
+	 ENDDO
+CCC--------------------------
+C        CALL OUTPUT
+CCC-------
+C      CALL BED(KK)
+ 900  CONTINUE
+C       WRITE(*,*)' AFTER 900 !!!'
+CCCC------------------------
+C       CALL OUTPUT
+CCC------
+CC-------------------------------------ANY TIME !!!
+       NI=MOD(K,100)
+       IF(NI.EQ.0) THEN
+CCC------------------------------------------------
+       CALL OUTPUT
+CCC-----------------------
+	 ENDIF
+CCCCCCC---------------------------------------
+ 1000 CONTINUE
+       CALL OUTPUT
+C--------------------------------------------------
+C 777  CONTINUE
+C       CALL OUTPUT
+CC-------------------------------------
+      RETURN                                                            
+      END
+CC
+CC
+CCCCCCCCC-----------------------------
+      SUBROUTINE BOUNDARY(TT)
+      PARAMETER (I0=1500,J0=200,MNT=2000,ML=20)
+      COMMON/BK1/WX(I0,J0), WY(I0,J0),S(I0,J0),S1(I0,J0),S0(I0,J0)
+	COMMON/DK3/U(I0,J0),U1(I0,J0),V(I0,J0),V1(I0,J0),VIS(I0,J0)
+	COMMON/DK4/Z(I0,J0),Z1(I0,J0),H(I0,J0),H1(I0,J0),Q2(I0,J0)
+	COMMON/DK5/Z0(I0,J0),ZZ(I0,J0),ZZ0(I0,J0),HJ1(I0,J0),HJ2(I0,J0)
+      COMMON/HH/HI1(I0,J0),HI2(I0,J0),HI(I0,J0),HJ(I0,J0)
+      COMMON/DKESI/HD1(I0,J0),HKESI1(I0,J0),HD2(I0,J0),HKESI2(I0,J0)
+	COMMON/BD/TL(MNT),TQ(MNT),W0(MNT),Q0(MNT),JB(I0,2)
+      COMMON/GENERAL/DX,DY,DT,TN,T,IP,JP,G,B,KN,A0,AL,NNS,NNU,AN,QIN,DH
+	COMMON/TRACE/TRACEX(ML,MNT),TRACEY(ML,MNT),KSTEP,NTRACE,NIJ
+	COMMON/INIT/WATERL,QTIDAL,QEBB,DXZ,ALARGE,HC,GG
+	DATA G,B/9.8,0.0476/
+	DATA DH/1.4/
+      CHARACTER*20 PIER
+CCCCCC------------------------------------------------
+CCCCCCCCCC---INLET BOUNDARY !!!
+CCCCCCC-----------------------------------------------
+CCCCCCCCCC---OUTLET BOUNDARY CONDITION !!!
+CCCCCCCCCC------------------------------------------------------
+      TIM=TT
+CCCC****************************************!!!
+CCCCCCC---UPSTREAM INLET BOUNDARY!!!
+       QQ=0.01266
+       DO J=1,JP
+C       HH=Z(IP,J)-ZZ(IP,J)
+C	 IF(HH.GT.0) THEN
+	 Z(1,J)=WATERL+ZZ(1,J)
+C       U(1,J)=0.325
+        U(1,J)=U(2,J)
+	 V(1,J)=0
+C	 ELSE
+C	 U(IP,J)=0.0
+C	 V(IP,J)=0.0
+C	 ENDIF
+       ENDDO
+
+       DO J=1,JP
+C       HH=Z(IP,J)-ZZ(IP,J)
+C	 IF(HH.GT.0) THEN
+	 Z(IP,J)=WATERL+ZZ(IP,J)
+       U(IP,J)=U(IP-1,J)
+	 V(IP,J)=V(IP-1,J)
+C	 ELSE
+C	 U(IP,J)=0.0
+C	 V(IP,J)=0.0
+C	 ENDIF
+       ENDDO
+
+       DO I=1,IP
+C       U(I,1)=U(I,2)
+       U(I,1)=U(I,2)*0.97
+	 V(I,1)=0
+C       U(I,JP)=U(I,JP-1)
+       U(I,JP)=U(I,JP-1)*0.97
+	 V(I,JP)=0
+       U1(I,1)=U(I,1)
+	 V1(I,1)=0
+       U1(I,JP)=U(I,JP)
+	 V1(I,JP)=0
+       ENDDO
+CCC**************************RIGHT SIDE BOUNDARY CONDITIONS !!!
+CCCC************************DOWNSTREAM boundary CALCULATING A1 !!!
+C       QQ=2100.0
+C	 AQ=0.0
+C	DO J=1,JP
+C	 HH=Z(1,J)-ZZ(1,J)
+C	 Z(IP,J)=WATERL-DXZ
+C	  IF(HH.GT.0.1) THEN
+C	   AQ=HH**1.6667+AQ
+C	  ELSE
+C	   U(1,J)=0.0
+C	   V(1,J)=0.0
+C	  ENDIF
+C       ENDDO
+CCCCC--------------------------------
+C	DO J=1,JP
+C	 HH=Z(1,J)-ZZ(1,J)
+C       HH2=Z(2,J)-ZZ(2,J)
+C	 DX=WX(2,KB)-WX(1,KB)
+C       DY=WY(2,KB)-WY(1,KB)
+C	 DD=SQRT(DX*DX+DY*DY)
+C	 Z(IP,J)=WATERL-DXZ
+C	  IF(HH.GT.0.2) THEN
+C	   U(1,J)=A1*HH**0.6667
+C         V(1,J)=0.0
+C	  ELSE
+C	   U(1,J)=0.0
+C	   V(1,J)=0.0
+C	  ENDIF
+C        Z(1,J)=Z(1,J)-DT/DD*(HH2*U(2,J)-HH*U(1,J))
+C       ENDDO
+CCCCC--------------------------------
+      RETURN
+	END
+CCCCCCCCC-----------------------------
+C
+C
+C
+CCCCCCCCC-----------------------------
+      SUBROUTINE SMOTH
+      PARAMETER (I0=1500,J0=200,MNT=2000,ML=20)
+      COMMON/BK1/WX(I0,J0), WY(I0,J0),S(I0,J0),S1(I0,J0),S0(I0,J0)
+	COMMON/DK3/U(I0,J0),U1(I0,J0),V(I0,J0),V1(I0,J0),VIS(I0,J0)
+	COMMON/DK4/Z(I0,J0),Z1(I0,J0),H(I0,J0),H1(I0,J0),Q2(I0,J0)
+	COMMON/DK5/Z0(I0,J0),ZZ(I0,J0),ZZ0(I0,J0),HJ1(I0,J0),HJ2(I0,J0)
+      COMMON/HH/HI1(I0,J0),HI2(I0,J0),HI(I0,J0),HJ(I0,J0)
+      COMMON/DKESI/HD1(I0,J0),HKESI1(I0,J0),HD2(I0,J0),HKESI2(I0,J0)
+	COMMON/BD/TL(MNT),TQ(MNT),W0(MNT),Q0(MNT),JB(I0,2)
+      COMMON/GENERAL/DX,DY,DT,TN,T,IP,JP,G,B,KN,A0,AL,NNS,NNU,AN,QIN,DH
+	COMMON/TRACE/TRACEX(ML,MNT),TRACEY(ML,MNT),KSTEP,NTRACE,NIJ
+	COMMON/INIT/WATERL,QTIDAL,QEBB,DXZ,ALARGE,HC,GG
+	DATA G,B/9.8,0.0476/
+	DATA DH/1.4/
+      CHARACTER*20 PIER
+CCCCCC------------------------------------------------
+CCCCCCCCCC---SECTION ONE !!!
+      DO 100 I=2,IP-1
+	DO 100 J=2,JP-2
+	Z(I,J)=Z(I,J)+0.125*(Z(I,J-1)-2*Z(I,J)+Z(I,J+1))
+	U(I,J)=U(I,J)+0.125*(U(I,J-1)-2*U(I,J)+U(I,J+1))
+	V(I,J)=V(I,J)+0.125*(V(I,J-1)-2*V(I,J)+V(I,J+1))	
+ 100  CONTINUE
+CCC-----------------------
+C       CALL BOUN
+CCC-----------------
+      DO 300 I=2,IP-1
+	DO 300 J=2,JP-2
+C	DO 300 J=JB(I,1),JB(I,2)
+	Z(I,J)=Z(I,J)+0.125*(Z(I-1,J)-2*Z(I,J)+Z(I+1,J))
+	U(I,J)=U(I,J)+0.125*(U(I-1,J)-2*U(I,J)+U(I+1,J))
+	V(I,J)=V(I,J)+0.125*(V(I-1,J)-2*V(I,J)+V(I+1,J))	
+ 300  CONTINUE
+CCC---------------------------
+       DO I=1,IP
+       Z(I,1)=Z(I,2) 
+       U(I,1)=U(I,2)
+       Z(I,JP)=Z(I,JP-1)
+       U(I,JP)=U(I,JP-1)
+	 ENDDO
+C      CALL BOUN
+C      WRITE(*,*) 'AFTER SMOTH !!!'
+CCCCC--------------------------------
+      RETURN
+	END
+C
+CCCCCCCCC-----------------------------
+
+CCCCCCCCC-----------------------------
+      SUBROUTINE CALDKESI
+      PARAMETER (I0=1500,J0=200,MNT=2000,ML=20)
+      COMMON/BK1/WX(I0,J0), WY(I0,J0),S(I0,J0),S1(I0,J0),S0(I0,J0)
+	COMMON/DK3/U(I0,J0),U1(I0,J0),V(I0,J0),V1(I0,J0),VIS(I0,J0)
+	COMMON/DK4/Z(I0,J0),Z1(I0,J0),H(I0,J0),H1(I0,J0),Q2(I0,J0)
+	COMMON/DK5/Z0(I0,J0),ZZ(I0,J0),ZZ0(I0,J0),HJ1(I0,J0),HJ2(I0,J0)
+      COMMON/HH/HI1(I0,J0),HI2(I0,J0),HI(I0,J0),HJ(I0,J0)
+      COMMON/DKESI/HD1(I0,J0),HKESI1(I0,J0),HD2(I0,J0),HKESI2(I0,J0)
+	COMMON/BD/TL(MNT),TQ(MNT),W0(MNT),Q0(MNT),JB(I0,2)
+      COMMON/GENERAL/DX,DY,DT,TN,T,IP,JP,G,B,KN,A0,AL,NNS,NNU,AN,QIN,DH
+	COMMON/TRACE/TRACEX(ML,MNT),TRACEY(ML,MNT),KSTEP,NTRACE,NIJ
+	COMMON/INIT/WATERL,QTIDAL,QEBB,DXZ,ALARGE,HC,GG
+	DATA G,B/9.8,0.0476/
+	DATA DH/1.4/
+      CHARACTER*20 PIER
+CCCCCC------------------------------------------------
+       DO I=2,IP
+	 DO J=2,JP
+        HD1(I,J)=((U(I,J)*HJ(I,J)-U(I-1,J)*HJ(I-1,J))
+     1    +(V(I,J)*HI(I,J)-V(I,J-1)*HI(I,J-1)))/(HI(I,J)*HJ(I,J))
+        HKESI1(I,J)=((V(I,J)*HJ(I,J)-V(I-1,J)*HJ(I-1,J))
+     1    -(U(I,J)*HI(I,J)-U(I,J-1)*HI(I,J-1)))/(HI(I,J)*HJ(I,J))
+	 ENDDO
+	 ENDDO
+
+       DO I=2,IP 
+        HD1(I,1)=HD1(I,2)
+        HKESI1(I,1)=HKESI1(I,2)
+	 ENDDO 
+
+       DO J=1,JP 
+       HD1(1,J)=HD1(2,J)
+       HKESI1(1,J)=HKESI1(2,J)
+	 ENDDO 
+CCC-------
+       DO I=1,IP-1
+	 DO J=1,JP-1
+        HD2(I,J)=((U(I+1,J)*HJ(I+1,J)-U(I,J)*HJ(I,J))
+     1    +(V(I,J+1)*HI(I,J+1)-V(I,J)*HI(I,J)))/(HI(I,J)*HJ(I,J))
+        HKESI2(1,J)=((V(I+1,J)*HJ(I+1,J)-V(I,J)*HJ(I,J))
+     1    -(U(I,J+1)*HI(I,J+1)-U(I,J)*HI(I,J)))/(HI(I,J)*HJ(I,J))
+	 ENDDO
+	 ENDDO
+
+       DO I=1,IP-1
+       HD2(I,JP)=HD2(I,JP-1)
+       HKESI2(I,JP)=HKESI2(I,JP-1)
+	 ENDDO 
+
+       DO J=1,JP 
+       HD2(IP,J)=HD2(IP-1,J)
+       HKESI2(IP,J)=HKESI2(IP-1,J)
+	 ENDDO 
+CCCCC--------------------------------
+      RETURN
+	END
+CCC
+CCCCCCCCC-----------------------------
+
+CCCCCCCCC-----------------------------
+      SUBROUTINE LARGEEDDYVIS
+      PARAMETER (I0=1500,J0=200,MNT=2000,ML=20)
+      COMMON/BK1/WX(I0,J0), WY(I0,J0),S(I0,J0),S1(I0,J0),S0(I0,J0)
+	COMMON/DK3/U(I0,J0),U1(I0,J0),V(I0,J0),V1(I0,J0),VIS(I0,J0)
+	COMMON/DK4/Z(I0,J0),Z1(I0,J0),H(I0,J0),H1(I0,J0),Q2(I0,J0)
+	COMMON/DK5/Z0(I0,J0),ZZ(I0,J0),ZZ0(I0,J0),HJ1(I0,J0),HJ2(I0,J0)
+      COMMON/HH/HI1(I0,J0),HI2(I0,J0),HI(I0,J0),HJ(I0,J0)
+      COMMON/DKESI/HD1(I0,J0),HKESI1(I0,J0),HD2(I0,J0),HKESI2(I0,J0)
+	COMMON/BD/TL(MNT),TQ(MNT),W0(MNT),Q0(MNT),JB(I0,2)
+      COMMON/GENERAL/DX,DY,DT,TN,T,IP,JP,G,B,KN,A0,AL,NNS,NNU,AN,QIN,DH
+	COMMON/TRACE/TRACEX(ML,MNT),TRACEY(ML,MNT),KSTEP,NTRACE,NIJ
+	COMMON/INIT/WATERL,QTIDAL,QEBB,DXZ,ALARGE,HC,GG
+	DATA G,B/9.8,0.0476/
+	DATA DH/1.4/
+      CHARACTER*20 PIER
+CCCCCC------------------------------------------------
+C       GOTO 100
+CCC    VIS=1.0*10-3=0.001
+       CC1=0.1
+       DO I=2,IP-1
+	 DO J=2,JP-1
+	 DUDATA=((U(I,J)-U(I,J-1))/HJ(I,J))**2*0.5
+       DUDATA=DUDATA+((U(I,J+1)-U(I,J))/HJ(I,J))**2*0.5
+
+       DVDETA=((V(I,J)-V(I-1,J))/HI(I,J))**2*0.5
+       DVDETA=DVDETA+((V(I+1,J)-V(I,J))/HI(I,J))**2*0.5
+
+	 DUVDAETA=(ABS(U(I,J)-U(I,J-1))*(V(I,J)-V(I-1,J))+
+     1    ABS(U(I,J)-U(I-1,J))*(V(I,J)-V(I,J-1)))/HI(I,J)/HJ(I,J)
+	 DUVDAETA=ABS(DUVDAETA)*0.5
+     1     +ABS(((U(I,J+1)-U(I,J))*(V(I+1,J)-V(I,J))+
+     1    (U(I+1,J)-U(I,J))*(V(I,J+1)-V(I,J)))/HI(I,J)/HJ(I,J))
+
+       VIS(I,J)=ALARGE*(CC1*HI(I,J)*HJ(I,J)
+     1   *SQRT(ABS(DUDATA)+ABS(DVDETA)+ABS(DUVDAETA))+0.001)
+C        WRITE(*,*) I,J,VIS(I,J),'***'
+	 ENDDO
+	 ENDDO
+
+C       DO I=2,IP 
+C       VIS(I,2)=VIS(I,3)
+C       VIS(I,JP-1)=VIS(I,JP-2)
+C	 ENDDO 
+
+       DO I=1,IP 
+       VIS(I,1)=0.001*ALARGE
+       VIS(I,JP)=0.001*ALARGE
+	 ENDDO 
+
+       DO J=1,JP 
+       VIS(1,J)=VIS(2,J)
+	 ENDDO 
+CCC-------
+ 100   CONTINUE
+C       DO I=1,IP
+C	 DO J=1,JP
+C       VIS(I,J)=0.01
+C	 ENDDO
+C	 ENDDO
+CCCCC--------------------------------
+      RETURN
+	END
+CCC
+CCCCCCCCC-----------------------------
+      SUBROUTINE DIXIN
+      PARAMETER (I0=1500,J0=200,MNT=2000,ML=20)
+      COMMON/BK1/WX(I0,J0), WY(I0,J0),S(I0,J0),S1(I0,J0),S0(I0,J0)
+	COMMON/DK3/U(I0,J0),U1(I0,J0),V(I0,J0),V1(I0,J0),VIS(I0,J0)
+	COMMON/DK4/Z(I0,J0),Z1(I0,J0),H(I0,J0),H1(I0,J0),Q2(I0,J0)
+	COMMON/DK5/Z0(I0,J0),ZZ(I0,J0),ZZ0(I0,J0),HJ1(I0,J0),HJ2(I0,J0)
+      COMMON/HH/HI1(I0,J0),HI2(I0,J0),HI(I0,J0),HJ(I0,J0)
+      COMMON/DKESI/HD1(I0,J0),HKESI1(I0,J0),HD2(I0,J0),HKESI2(I0,J0)
+	COMMON/BD/TL(MNT),TQ(MNT),W0(MNT),Q0(MNT),JB(I0,2)
+      COMMON/GENERAL/DX,DY,DT,TN,T,IP,JP,G,B,KN,A0,AL,NNS,NNU,AN,QIN,DH
+	COMMON/TRACE/TRACEX(ML,MNT),TRACEY(ML,MNT),KSTEP,NTRACE,HIJ
+	COMMON/INIT/WATERL,QTIDAL,QEBB,DXZ,ALARGE,HC,GG
+	DATA G,B/9.8,0.0476/
+	DATA DH/1.4/
+      CHARACTER*20 PIER
+CCCCCC------------------------------------------------
+C      IP=741
+C      JP=83
+C      IP=360*2+10+10+1
+C	JP=0.4/0.005+1+1+1
+C 进口直线段！
+C       ALL=1000
+	 DX1=0.04
+       DY1=0.02
+	 DYY=0.01
+	 AJ=0.0003
+	 II1=11
+       DO I=1,II1
+	 DO J=1,2
+       WX(I,J)=0+DX1*(I-1)
+	 WY(I,J)=0+(J-1)*DYY
+	 ZZ(I,J)=0-AJ*(I-1)*DX1
+	 ENDDO
+	 ENDDO
+
+       DO I=1,II1
+	 DO J=3,JP-1
+       WX(I,J)=0+DX1*(I-1)
+	 WY(I,J)=WY(I,2)+DY1*(J-2)
+	 ZZ(I,J)=0-DX1*(I-1)*AJ
+	 ENDDO
+	 ENDDO
+
+       DO I=1,II1
+	 DO J=JP,JP
+       WX(I,J)=0+DX1*(I-1)
+	 WY(I,J)=0.4
+	 ZZ(I,J)=0-DX1*(I-1)*AJ
+	 ENDDO
+	 ENDDO
+
+	 OPEN(UNIT=10,FILE='GRID-1.BLN')
+	  DO J=1,JP
+	  WRITE(10,*) 2
+        WRITE(10,*)WX(1,J),WY(1,J)
+        WRITE(10,*)WX(II1,J),WY(II1,J)
+	  ENDDO
+	  DO I=1,II1
+	  WRITE(10,*) 2
+        WRITE(10,*)WX(I,1),WY(I,1)
+        WRITE(10,*)WX(I,JP),WY(I,JP)
+	  ENDDO
+	 CLOSE(10)
+CCC------------------地形1
+       OPEN(UNIT=12,FILE='DIXIN-1.TXT')
+	  DO I=1,II1
+        DO J=1,JP
+        WRITE(12,*)WX(I,J),WY(I,J),ZZ(I,J)
+	  ENDDO
+        ENDDO
+	 CLOSE(12)
+CCC---第一弯道！
+       DDU=3
+      X1=(II1-1)*DX1
+	Y1=1.2
+	II2=II1+90/DDU
+	RR1=0.8
+	RR2=RR1+DYY
+	RR3=1.2-DYY
+	RR4=1.2
+	DSS=1.0*3.1416/180.0*DDU
+
+       DO I=II1,II2
+	 ALFA1=270.0+(I-II1)*DDU
+	 DO J=1,2
+	 RT=RR4-DYY*(J-1)
+       WX(I,J)=X1+RT*COSD(ALFA1)
+	 WY(I,J)=Y1+RT*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II1,J)-AJ*(I-II1)*DSS
+	 ENDDO
+	 ENDDO
+
+       DO I=II1,II2
+       ALFA1=270.0+(I-II1)*DDU
+	 DO J=3,JP-1
+	 RT=RR4-DYY-(J-2)*DY1
+       WX(I,J)=X1+RT*COSD(ALFA1)
+	 WY(I,J)=Y1+RT*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II1,J)-AJ*(I-II1)*DSS
+	 ENDDO
+	 ENDDO
+
+       DO I=II1,II2
+       ALFA1=270.0+(I-II1)*DDU
+	 DO J=JP,JP
+       WX(I,J)=X1+RR1*COSD(ALFA1)
+	 WY(I,J)=Y1+RR1*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II1,J)-AJ*(I-II1)*DSS
+	 ENDDO
+	 ENDDO
+
+	 OPEN(UNIT=11,FILE='GRID-2.BLN')
+        DO I=II1,II2-1
+        DO J=1,JP
+	  WRITE(11,*) 2
+        WRITE(11,*)WX(I,J),WY(I,J)
+        WRITE(11,*)WX(I+1,J),WY(I+1,J)
+	  ENDDO
+        ENDDO
+	  DO I=II1,II2
+	  WRITE(11,*) 2
+        WRITE(11,*)WX(I,1),WY(I,1)
+        WRITE(11,*)WX(I,JP),WY(I,JP)
+	  ENDDO
+	 CLOSE(11)
+CCC------------------地形2
+       OPEN(UNIT=12,FILE='DIXIN-2.TXT')
+	  DO I=II1, II2
+        DO J=1,JP
+C        WRITE(12,*)WX(II1,J)+(I-II1)*0.05,WY(II1,J),ZZ(I,J)
+        WRITE(12,*)WX(I,J),WY(I,J),ZZ(I,J)
+C        WRITE(12,*)I,J,ZZ(I,J)
+	  ENDDO
+        ENDDO
+	 CLOSE(12)
+CCC---第二弯道！
+      X2=X1+1.0+1.0
+	Y2=1.2
+	II3=II2+90/DDU
+	RR1=0.8
+	RR2=0.8+DYY
+	RR3=1.2-DYY
+	RR4=1.2
+	DSS=1.0*3.1416/180.0*DDU
+
+       DO I=II2,II3
+	 ALFA1=180.0-(I-II2)*DDU
+	 DO J=1,2
+	 RT=RR1+DYY*(J-1)
+       WX(I,J)=X2+RT*COSD(ALFA1)
+	 WY(I,J)=Y2+RT*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II2,J)-AJ*(I-II2)*DSS
+	 ENDDO
+	 ENDDO
+
+       DO I=II2,II3
+       ALFA1=180.0-(I-II2)*DDU
+	 DO J=3,JP-1
+	 RT=RR1+DYY+(J-2)*DY1
+       WX(I,J)=X2+RT*COSD(ALFA1)
+	 WY(I,J)=Y2+RT*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II2,J)-AJ*(I-II2)*DSS
+	 ENDDO
+	 ENDDO
+
+       DO I=II2,II3
+       ALFA1=180.0-(I-II2)*DDU
+	 DO J=JP,JP
+       WX(I,J)=X2+RR4*COSD(ALFA1)
+	 WY(I,J)=Y2+RR4*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II2,J)-AJ*(I-II2)*DSS
+	 ENDDO
+	 ENDDO
+
+	 OPEN(UNIT=11,FILE='GRID-3.BLN')
+	  DO J=1,JP
+        DO I=II2,II3-1
+	  WRITE(11,*) 2
+        WRITE(11,*)WX(I,J),WY(I,J)
+        WRITE(11,*)WX(I+1,J),WY(I+1,J)
+	  ENDDO
+        ENDDO
+	  DO I=II2,II3
+	  WRITE(11,*) 2
+        WRITE(11,*)WX(I,1),WY(I,1)
+        WRITE(11,*)WX(I,JP),WY(I,JP)
+	  ENDDO
+	 CLOSE(11)
+
+       OPEN(UNIT=12,FILE='DIXIN-3.TXT')
+	  DO I=II2, II3
+        DO J=1,JP
+C        WRITE(12,*)WX(II1,J)+(I-II1)*0.05,WY(II1,J),ZZ(I,J)
+        WRITE(12,*)WX(I,J),WY(I,J),ZZ(I,J)
+C        WRITE(12,*)I,J,ZZ(I,J)
+	  ENDDO
+        ENDDO
+	 CLOSE(12)
+CCC---第三弯道！
+      X3=X1+1.0+1.0
+	Y3=1.2
+	II4=II3+90/DDU
+	RR1=0.8
+	RR2=0.8+DYY
+	RR3=1.2-DYY
+	RR4=1.2
+	DSS=1.0*3.1416/180.0*DDU
+
+       DO I=II3,II4
+	 ALFA1=90.0-(I-II3)*DDU
+	 DO J=1,2
+	 RT=RR1+DYY*(J-1)
+       WX(I,J)=X3+RT*COSD(ALFA1)
+	 WY(I,J)=Y3+RT*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II3,J)-AJ*(I-II3)*DSS
+	 ENDDO
+	 ENDDO
+
+       DO I=II3,II4
+       ALFA1=90.0-(I-II3)*DDU
+	 DO J=3,JP-1
+	 RT=RR1+DYY+(J-2)*DY1
+       WX(I,J)=X3+RT*COSD(ALFA1)
+	 WY(I,J)=Y3+RT*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II3,J)-AJ*(I-II3)*DSS
+	 ENDDO
+	 ENDDO
+
+       DO I=II3,II4
+       ALFA1=90.0-(I-II3)*DDU
+	 DO J=JP,JP
+       WX(I,J)=X3+RR4*COSD(ALFA1)
+	 WY(I,J)=Y3+RR4*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II3,J)-AJ*(I-II3)*DSS
+	 ENDDO
+	 ENDDO
+
+	 OPEN(UNIT=12,FILE='GRID-4.BLN')
+	  DO J=1,JP
+        DO I=II3,II4-1
+	  WRITE(12,*) 2
+        WRITE(12,*)WX(I,J),WY(I,J)
+        WRITE(12,*)WX(I+1,J),WY(I+1,J)
+	  ENDDO
+        ENDDO
+	  DO I=II3,II4
+	  WRITE(12,*) 2
+        WRITE(12,*)WX(I,1),WY(I,1)
+        WRITE(12,*)WX(I,JP),WY(I,JP)
+	  ENDDO
+	 CLOSE(12)
+
+       OPEN(UNIT=12,FILE='DIXIN-4.TXT')
+	  DO I=II3, II4
+        DO J=1,JP
+C        WRITE(12,*)WX(II1,J)+(I-II1)*0.05,WY(II1,J),ZZ(I,J)
+        WRITE(12,*)WX(I,J),WY(I,J),ZZ(I,J)
+C        WRITE(12,*)I,J,ZZ(I,J)
+	  ENDDO
+        ENDDO
+	 CLOSE(12)
+CCC---第四弯道
+      X4=X1+1.0+1.0+1.0+1.0
+	Y4=1.2
+	II5=II4+90/DDU
+	RR1=0.8
+	RR2=0.8+DYY
+	RR3=1.2-DYY
+	RR4=1.2
+	DSS=1.0*3.1416/180.0*DDU
+
+       DO I=II4,II5
+	 ALFA1=180.0+(I-II4)*DDU
+	 DO J=1,2
+	 RT=RR4-DYY*(J-1)
+       WX(I,J)=X4+RT*COSD(ALFA1)
+	 WY(I,J)=Y4+RT*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II4,J)-AJ*(I-II4)*DSS
+	 ENDDO
+	 ENDDO
+
+       DO I=II4,II5
+       ALFA1=180.0+(I-II4)*DDU
+	 DO J=3,JP-1
+	 RT=RR4-DYY-(J-2)*DY1
+       WX(I,J)=X4+RT*COSD(ALFA1)
+	 WY(I,J)=Y4+RT*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II4,J)-AJ*(I-II4)*DSS
+	 ENDDO
+	 ENDDO
+
+       DO I=II4,II5
+       ALFA1=180.0+(I-II4)*DDU
+	 DO J=JP,JP
+       WX(I,J)=X4+RR1*COSD(ALFA1)
+	 WY(I,J)=Y4+RR1*SIND(ALFA1)
+	 ZZ(I,J)=ZZ(II4,J)-AJ*(I-II4)*DSS
+	 ENDDO
+	 ENDDO
+
+	 OPEN(UNIT=12,FILE='GRID-5.BLN')
+	  DO J=1,JP
+        DO I=II4,II5-1
+	  WRITE(12,*) 2
+        WRITE(12,*)WX(I,J),WY(I,J)
+        WRITE(12,*)WX(I+1,J),WY(I+1,J)
+	  ENDDO
+        ENDDO
+	  DO I=II4,II5
+	  WRITE(12,*) 2
+        WRITE(12,*)WX(I,1),WY(I,1)
+        WRITE(12,*)WX(I,JP),WY(I,JP)
+	  ENDDO
+	 CLOSE(12)
+
+       OPEN(UNIT=12,FILE='DIXIN-5.TXT')
+	  DO I=II4, II5
+        DO J=1,JP
+C        WRITE(12,*)WX(II1,J)+(I-II1)*0.05,WY(II1,J),ZZ(I,J)
+        WRITE(12,*)WX(I,J),WY(I,J),ZZ(I,J)
+C        WRITE(12,*)I,J,ZZ(I,J)
+	  ENDDO
+        ENDDO
+	 CLOSE(12)
+CCC---第二直道
+C       ALL=1000
+      X5=X1+1.0+1.0+1.0+1.0
+	Y5=0.0
+	 II6=10+II5
+       DO I=II5,II6
+	 DO J=1,2
+       WX(I,J)=WX(II5,J)+DX1*(I-II5)
+	 WY(I,J)=Y5+DYY*(J-1)
+	 ZZ(I,J)=ZZ(II5,J)-AJ*DX1*(I-II5)
+	 ENDDO
+	 ENDDO
+
+       DO I=II5,II6
+	 DO J=3,JP-1
+       WX(I,J)=WX(II5,J)+DX1*(I-II5)
+	 WY(I,J)=WY(I,2)+DY1*(J-2)
+	 ZZ(I,J)=ZZ(II5,J)-AJ*DX1*(I-II5)
+	 ENDDO
+	 ENDDO
+
+       DO I=II5,II6
+	 DO J=JP,JP
+       WX(I,J)=WX(II5,J)+DX1*(I-II5)
+	 WY(I,J)=0.4
+	 ZZ(I,J)=ZZ(II5,J)-AJ*DX1*(I-II5)
+	 ENDDO
+	 ENDDO
+
+	 OPEN(UNIT=12,FILE='GRID-6.BLN')
+	  DO J=1,JP
+        DO I=II5,II6-1
+	  WRITE(12,*) 2
+        WRITE(12,*)WX(I,J),WY(I,J)
+        WRITE(12,*)WX(I+1,J),WY(I+1,J)
+	  ENDDO
+        ENDDO
+	  DO I=II5,II6
+	  WRITE(12,*) 2
+        WRITE(12,*)WX(I,1),WY(I,1)
+        WRITE(12,*)WX(I,JP),WY(I,JP)
+	  ENDDO
+	 CLOSE(12)
+CCC------------------地形!!!
+       OPEN(UNIT=12,FILE='DIXIN-6.TXT')
+	  DO I=II5,II6
+        DO J=1,JP
+        WRITE(12,*)WX(I,J),WY(I,J),ZZ(I,J)
+	  ENDDO
+        ENDDO
+	 CLOSE(12)
+CCC------------------地形7!!!
+       OPEN(UNIT=12,FILE='DIXIN-7.TXT')
+	  DO I=1,IP
+        DO J=1,JP
+c        WRITE(12,*)I,J,ZZ(I,J)
+        WRITE(12,*) WX(I,J),WY(I,J),ZZ(I,J)
+	  ENDDO
+        ENDDO
+	 CLOSE(12)
+CCC----------------------------
+       OPEN(UNIT=12,FILE='GRID-CURVE.BLN')
+	  DO I=139,139
+        DO J=1,JP-1
+	  WRITE(12,*) 2
+        WRITE(12,*)WX(I,J),WY(I,J)
+        WRITE(12,*)WX(I,J+1),WY(I,J+1)
+	  ENDDO
+        ENDDO
+	 CLOSE(12)
+ccc---------------------坐标放大！！！
+C       AL=1000
+	  DO J=1,JP
+        DO I=1,IP
+        WX(I,J)=WX(I,J)*ALARGE
+        WY(I,J)=WY(I,J)*ALARGE
+	  ZZ(I,J)=ZZ(I,J)*ALARGE
+	  ENDDO
+	  ENDDO
+
+	 OPEN(UNIT=12,FILE='GRID-7.BLN')
+	  DO J=1,JP
+        DO I=1,IP-1
+	  WRITE(12,*) 2
+        WRITE(12,*)WX(I,J),WY(I,J)
+        WRITE(12,*)WX(I+1,J),WY(I+1,J)
+	  ENDDO
+        ENDDO
+
+	  DO I=1,IP
+	  WRITE(12,*) 2
+        WRITE(12,*)WX(I,1),WY(I,1)
+        WRITE(12,*)WX(I,JP),WY(I,JP)
+	  ENDDO
+	 CLOSE(12)
+CCCC----------------------------
+	 OPEN(UNIT=12,FILE='GRID.BLN')
+        WRITE(12,*)IP,JP
+	  DO I=1,IP
+        DO J=1,JP
+        WRITE(12,*)I,J,WX(I,J),WY(I,J)
+	  ENDDO
+        ENDDO
+	 CLOSE(12)
+CCCCC--------------------------------
+      RETURN
+	END
+CCC
+CCC----------------------------------
+      SUBROUTINE OUTPUT
+      PARAMETER (I0=1500,J0=200,MNT=2000,ML=20)
+      COMMON/BK1/WX(I0,J0), WY(I0,J0),S(I0,J0),S1(I0,J0),S0(I0,J0)
+	COMMON/DK3/U(I0,J0),U1(I0,J0),V(I0,J0),V1(I0,J0),VIS(I0,J0)
+	COMMON/DK4/Z(I0,J0),Z1(I0,J0),H(I0,J0),H1(I0,J0),Q2(I0,J0)
+	COMMON/DK5/Z0(I0,J0),ZZ(I0,J0),ZZ0(I0,J0),HJ1(I0,J0),HJ2(I0,J0)
+      COMMON/HH/HI1(I0,J0),HI2(I0,J0),HI(I0,J0),HJ(I0,J0)
+      COMMON/DKESI/HD1(I0,J0),HKESI1(I0,J0),HD2(I0,J0),HKESI2(I0,J0)
+	COMMON/BD/TL(MNT),TQ(MNT),W0(MNT),Q0(MNT),JB(I0,2)
+      COMMON/GENERAL/DX,DY,DT,TN,T,IP,JP,G,B,KN,A0,AL,NNS,NNU,AN,QIN,DH
+	COMMON/TRACE/TRACEX(ML,MNT),TRACEY(ML,MNT),KSTEP,NTRACE,NIJ
+	COMMON/INIT/WATERL,QTIDAL,QEBB,DXZ,ALARGE,HC,GG
+	DATA G,B/9.8,0.0476/
+	DATA DH/1.4/
+      CHARACTER*20 PIER
+CCCCCC------------------------------------------------
+CCCCCCCCCC---SECTION ONE !!!
+	OPEN(UNIT=16,FILE='Z')
+	DO I=1,IP
+	DO J=1,JP
+       WRITE(16,*) I,J,Z(I,J),U(I,J),V(I,J),ZZ(I,J)
+       ENDDO
+	 ENDDO
+	CLOSE(16)
+CCC---------------------------
+C      WRITE(*,*) 'AFTER SMOTH !!!'
+CCCCC--------------------------------
+      RETURN
+	END
+CCC
+CCC----------------------------------
+      SUBROUTINE CONSTANT
+      PARAMETER (I0=1500,J0=200,MNT=2000,ML=20)
+      COMMON/BK1/WX(I0,J0), WY(I0,J0),S(I0,J0),S1(I0,J0),S0(I0,J0)
+	COMMON/DK3/U(I0,J0),U1(I0,J0),V(I0,J0),V1(I0,J0),VIS(I0,J0)
+	COMMON/DK4/Z(I0,J0),Z1(I0,J0),H(I0,J0),H1(I0,J0),Q2(I0,J0)
+	COMMON/DK5/Z0(I0,J0),ZZ(I0,J0),ZZ0(I0,J0),HJ1(I0,J0),HJ2(I0,J0)
+      COMMON/HH/HI1(I0,J0),HI2(I0,J0),HI(I0,J0),HJ(I0,J0)
+      COMMON/DKESI/HD1(I0,J0),HKESI1(I0,J0),HD2(I0,J0),HKESI2(I0,J0)
+	COMMON/BD/TL(MNT),TQ(MNT),W0(MNT),Q0(MNT),JB(I0,2)
+      COMMON/GENERAL/DX,DY,DT,TN,T,IP,JP,G,B,KN,A0,AL,NNS,NNU,AN,QIN,DH
+	COMMON/TRACE/TRACEX(ML,MNT),TRACEY(ML,MNT),KSTEP,NTRACE,NIJ
+	COMMON/INIT/WATERL,QTIDAL,QEBB,DXZ,ALARGE,HC,GG
+	DATA G,B/9.8,0.0476/
+	DATA DH/1.4/
+      CHARACTER*20 PIER
+CCCCCC------------------------------------------------
+CCCCCCCCCC---SECTION ONE !!!
+CCC-----确定放大因子
+       ALARGE=1000.0
+C       WATERL=0.0979*ALARGE
+       WATERL=0.0979
+ccc---每3度一网格
+      IP=360/3.0+10+10+1
+CCC----- 1CM+19*2CM+1CM=21格，22节点
+	JP=22
+ccc------------------------
+C       KN=25485
+       KN=300000
+	 DT=10.0
+CCCCCCCCCC--INITIAL CONDITION !!!
+      A0=0.0
+	HC=0.01
+	KSTEP=1
+	NTRACE=8
+	NIJ=20.0
+	AN=0.0087/SQRT(ALARGE)*1.4
+C       AN=0.0087*(ALARGE**(7.0/6.0))
+C       AN=0.0087
+C       GG=9.8/ALARGE
+       GG=9.8
+C	EIU=0.0001
+	  DXZ=0.8
+CCC---------------------------
+C      WRITE(*,*) 'AFTER SMOTH !!!'
+CCCCC--------------------------------
+      RETURN
+	END
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
